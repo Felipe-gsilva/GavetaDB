@@ -4,16 +4,15 @@
   - [ ] GenericStack
   - [X] GenericHashTable (with user given hash function)
   - [X] GenericDynamicArray (rewrite from previous project)
-- [ ] BTree+ Implementation/Refactor from the previous project
+- [ ] B-Link Tree Implementation
   - [X] Refactor to use Generic Data Structures
-  - [ ] Export API to use BTree+
+  - [ ] Export API
   - [ ] Upgrade caching layer
   - [ ] Pinning pages for thread safety
   - [ ] Better serialization format
+  - [ ] Core Logic
 - [ ] Query language parser
 - [ ] Schema creation
 - [ ] Transactions
-  - [ ] Implement lazy write back
+- [ ] Implement lazy write back
 - [ ] Study how to distribute it later on
-- [ ] other things yet to come...
-- [ ] Write tests for everything
