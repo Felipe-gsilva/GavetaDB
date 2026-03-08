@@ -11,6 +11,9 @@
   - [ ] Pinning pages for thread safety
   - [ ] Better serialization format
   - [ ] Core Logic
+- [ ] Memory Unit upgrade
+  - [ ] PageTable
+  - [ ] Slab Alocator 
 - [ ] Query language parser
 - [ ] Schema creation
 - [ ] Transactions
