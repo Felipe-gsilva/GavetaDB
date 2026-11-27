@@ -28,7 +28,7 @@ make test
 I will migrate this project into a complete storage system.
 I'm thinking of a Redis basics and internals first, followed by a B-Link impl and whatever comes to mind later on.
 
-- [x] Logger system
+- [X] Logger system
 - [ ] pre-commit cfg and tests - I will probably make an agent write them both
 
 - [ ] Generic Data Structures (such as BTree, HashTable, LinkedList, etc)
@@ -45,6 +45,9 @@ I'm thinking of a Redis basics and internals first, followed by a B-Link impl an
       - [ ] Slab Alocator 
     - [ ] ArenaAlocator
     - [ ] Dont know anymore
+
+
+- [ ] Compact DS from redis for somewhat learning - https://deepwiki.com/redis/redis/3.4-compact-data-structures 
 
 - [ ] Compression
     - [ ] LZF 
