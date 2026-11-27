@@ -29,6 +29,7 @@ I will migrate this project into a complete storage system.
 I'm thinking of a Redis basics and internals first, followed by a B-Link impl and whatever comes to mind later on.
 
 - [x] Logger system
+- [ ] pre-commit cfg and tests - I will probably make an agent write them both
 
 - [ ] Generic Data Structures (such as BTree, HashTable, LinkedList, etc)
   - [X] GenericQueue
