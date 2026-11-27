@@ -52,6 +52,8 @@ I'm thinking of a Redis basics and internals first, followed by a B-Link impl an
 - [ ] Compression
     - [ ] LZF 
 
+- [ ] REPL 
+
 - [ ] B-Link Tree Implementation
   - [X] Refactor to use Generic Data Structures
   - [ ] Export API
