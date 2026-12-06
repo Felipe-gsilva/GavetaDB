@@ -16,7 +16,7 @@ bool set_envvar(const char *mode) {
 
 void init_app(void) {
   init_mem(MB * 16);
-  app.btrees = darray_create(sizeof(BTree), 4);
+  app.btrees = darray_create(sizeof(BTree), 4, USE_GLOBAL_MEMORY_POOL);
   min_log_level = INFO;
 }
 

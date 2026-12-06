@@ -4,14 +4,18 @@
 #include "../../defines.h"
 #include "./ds_utils.h"
 
+// forward declaration to avoid a mem.h <-> ds include cycle
+struct __memory;
+
 typedef struct __GenericLinkedList {
+  struct __memory *pool; // pool every node/data buffer is allocated from
   void *data;
   u32 data_size;
   struct __GenericLinkedList *next;
 } GenericLinkedList;
 
-bool init_ll(GenericLinkedList **ll, u32 data_size);
-GenericLinkedList *create_ll_node(void *data, u32 data_size);
+bool init_ll(GenericLinkedList **ll, u32 data_size, struct __memory *pool);
+GenericLinkedList *create_ll_node(void *data, u32 data_size, struct __memory *pool);
 bool insert_ll(GenericLinkedList **ll, void *data);
 bool remove_ll(GenericLinkedList **ll, void *save_to);
 

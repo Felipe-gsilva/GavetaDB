@@ -4,14 +4,18 @@
 #include "../../defines.h"
 #include "./ds_utils.h"
 
+// forward declaration to avoid a mem.h <-> ds include cycle
+struct __memory;
+
 typedef struct __GenericQueue {
+  struct __memory *pool; // pool every node/data buffer is allocated from
   void *data;
   u32 data_size;
   struct __GenericQueue *next;
   struct __GenericQueue *tail;
 } GenericQueue;
 
-bool init_gq(GenericQueue **gq, u32 data_size);
+bool init_gq(GenericQueue **gq, u32 data_size, struct __memory *pool);
 bool push_gq(GenericQueue **gq, void *data);
 bool pop_gq(GenericQueue **gq, void *save_to);
 

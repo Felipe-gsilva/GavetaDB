@@ -1,8 +1,11 @@
 #include "test_generic_list.h"
+#include "../src/modules/memory/mem.h"
 
 bool test_generic_linkedlist() {
-  GenericLinkedList *ll;
-  init_ll(&ll, sizeof(int));
+  init_mem(MB);
+
+  GenericLinkedList *ll = NULL;
+  init_ll(&ll, sizeof(int), USE_GLOBAL_MEMORY_POOL);
   assert(is_ll_empty(&ll) == true);
 
   int val1 = 10;
@@ -14,24 +17,23 @@ bool test_generic_linkedlist() {
   insert_ll(&ll, &val3);
 
   assert(is_ll_empty(&ll) == false);
+  assert(get_ll_size(&ll) == 3);
 
-  GenericLinkedList *found_node = NULL;
+  int *found = NULL;
   int search_val = 20;
-  bool found = search_ll(&ll, &search_val, compare_ints, found_node->data);
-  assert(found == true);
-  assert(*(int*)found_node->data == search_val);
+  assert(search_ll(&ll, &search_val, compare_ints, (void **)&found));
+  assert(found && *found == search_val);
 
-  GenericLinkedList *removed_node = create_ll_node(NULL, sizeof(int));
-  remove_ll(&ll, removed_node);
-  assert(*(int*)removed_node->data == val3);
-  g_dealloc(removed_node->data);
-  g_dealloc(removed_node);
+  // insert_ll pushes at the head, so the last inserted value comes out first
+  int removed = 0;
+  assert(remove_ll(&ll, &removed));
+  assert(removed == val3);
+  assert(get_ll_size(&ll) == 2);
 
-  clear_ll(&ll);
-  assert(is_ll_empty(&ll) == true);
+  assert(clear_ll(&ll));
+  assert(ll == NULL);
 
-  g_dealloc(ll);
-
+  clear_mem();
   printf("Generic LinkedList tests passed!\n");
   return true;
 }

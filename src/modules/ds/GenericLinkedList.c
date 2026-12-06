@@ -2,13 +2,19 @@
 #include "../../modules/memory/mem.h"
 #include "../../modules/log/log.h"
 
-GenericLinkedList *create_ll_node(void *data, u32 data_size) {
-  GenericLinkedList *ll = g_alloc(sizeof(GenericLinkedList));
+GenericLinkedList *create_ll_node(void *data, u32 data_size, memory *pool) {
+  GenericLinkedList *ll = allocate(pool, sizeof(GenericLinkedList));
+  if (!ll) return NULL;
 
+  ll->pool = pool;
   ll->data_size = data_size;
   ll->next = NULL;
   if (data != NULL) {
-    ll->data = g_alloc(data_size);
+    ll->data = allocate(pool, data_size);
+    if (!ll->data) {
+      deallocate(pool, ll);
+      return NULL;
+    }
     memcpy(ll->data, data, data_size);
     return ll;
   }
@@ -18,9 +24,13 @@ GenericLinkedList *create_ll_node(void *data, u32 data_size) {
 }
 
 
-bool init_ll(GenericLinkedList **ll, u32 data_size) { 
+bool init_ll(GenericLinkedList **ll, u32 data_size, memory *pool) {
   assert(data_size > 0);
-  (*ll) = create_ll_node(NULL, data_size);
+  (*ll) = create_ll_node(NULL, data_size, pool);
+  if (!*ll) {
+    g_error(LIST_ERROR, "Could not allocate LinkedList sentinel");
+    return false;
+  }
   return true;
 }
 
@@ -30,8 +40,9 @@ bool insert_ll(GenericLinkedList **ll, void *data) {
     return false;
   }
 
-  GenericLinkedList *new_node = create_ll_node(data, (*ll)->data_size);
-  if (!new_node || !new_node->data) {
+  GenericLinkedList *new_node =
+      create_ll_node(data, (*ll)->data_size, (*ll)->pool);
+  if (!new_node) {
     g_error(LIST_ERROR, "Could not create new generic LinkedList node");
     return false;
   }
@@ -49,16 +60,13 @@ bool remove_ll(GenericLinkedList **ll, void *save_to) {
   GenericLinkedList *node_to_remove = sentinel->next;
 
   if (save_to) {
-    if (save_to == NULL) {
-      save_to = g_alloc(sentinel->data_size);
-    }
     memcpy(save_to, node_to_remove->data, node_to_remove->data_size);
   }
 
   sentinel->next = node_to_remove->next;
 
-  if (node_to_remove->data) g_dealloc(node_to_remove->data);
-  g_dealloc(node_to_remove);
+  if (node_to_remove->data) deallocate(sentinel->pool, node_to_remove->data);
+  deallocate(sentinel->pool, node_to_remove);
 
   return true;
 }
@@ -77,7 +85,8 @@ bool clear_ll(GenericLinkedList **ll) {
   GenericLinkedList *helper = (*ll);
   while (!is_ll_empty(ll)) remove_ll(ll, NULL);
 
-  g_dealloc(helper);
+  deallocate(helper->pool, helper);
+  *ll = NULL;
   return true;
 }
 
@@ -168,10 +177,10 @@ bool read_ll_from_disk(GenericLinkedList **ll, char* path, read_fallback_fn fn) 
   }
 
   while (!feof(fp)) {
-    void *data = g_alloc((*ll)->data_size);
+    void *data = allocate((*ll)->pool, (*ll)->data_size);
     fn(fp, data);
     insert_ll(ll, data);
-    g_dealloc(data);
+    deallocate((*ll)->pool, data);
   }
 
   fclose(fp);

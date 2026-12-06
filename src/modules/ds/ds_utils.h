@@ -3,8 +3,6 @@
 
 #include "../../defines.h"
 #include "../log/log.h"
-#include "../memory/mem.h"
-
 
 typedef void (*print_callback_fn)(void *data);
 typedef void (*write_fallback_fn)(FILE *fp, void *data);

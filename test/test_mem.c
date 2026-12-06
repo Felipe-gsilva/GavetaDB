@@ -1,4 +1,5 @@
 #include "test_mem.h"
+#include "../src/modules/memory/mem.h"
 
 bool test_mem(void) {
   // global memory pool allocation test
@@ -18,20 +19,20 @@ bool test_mem(void) {
   clear_mem();
   // local memory pool allocation test
   memory *local_mem = NULL;
-  init_memory(local_mem, 2 * MB);
-  void *p3 = g_allocate(local_mem, 2000);
+  init_memory(&local_mem, 2 * MB);
+  void *p3 = allocate(local_mem, 2000);
   if (!p3) {
     clear_memory(local_mem);
     return false;
   }
-  void *p4 = g_allocate(local_mem, 8000);
+  void *p4 = allocate(local_mem, 8000);
   if (!p4) {
-    g_deallocate(local_mem, p3);
+    deallocate(local_mem, p3);
     clear_memory(local_mem);
     return false;
   }
-  g_deallocate(local_mem, p3);
-  g_deallocate(local_mem, p4);
+  deallocate(local_mem, p3);
+  deallocate(local_mem, p4);
   clear_memory(local_mem);
   return true;
 }

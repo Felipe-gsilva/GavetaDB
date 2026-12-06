@@ -28,7 +28,7 @@ static char* end_str(char *str) {
 }
 
 bool read_schema(FILE *fp, btree_config *cfg, char *key, char *value) {
-  init_hash_table(&cfg->schema, sizeof(ColumnMetadata));
+  init_hash_table(&cfg->schema, sizeof(ColumnMetadata), USE_GLOBAL_MEMORY_POOL);
   while(!feof(fp) || strstr(key, "}")) {
     // read a line
     fscanf(fp, " %[^:]: %s", key, value);

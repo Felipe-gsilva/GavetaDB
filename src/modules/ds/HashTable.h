@@ -27,10 +27,14 @@ typedef struct __bucket_head {
   GenericLinkedList *head;
 } bucket_head;
 
+// forward declaration to avoid a mem.h <-> ds include cycle
+struct __memory;
+
 typedef struct __HashTable {
+  struct __memory *pool; // pool the table, its buckets, keys and data live in
   u32 data_size;
   u16 max_key_size;
-  DynamicArray *bucket_heads;
+  DynamicArray *bucket_heads; // GenericLinkedList* per bucket
   hash_fn h;
 } HashTable;
 
@@ -38,14 +42,19 @@ typedef struct __HashTable {
 #define HashMap HashTable
 #define print_ht_node_fn print_callback_fn
 
-#define init_hash_table(ht, data_size) init_ht(ht, data_size, DEFAULT_KEY_SIZE, murmur3_32)
+#define init_hash_table(ht, data_size, pool) \
+  init_ht(ht, data_size, DEFAULT_KEY_SIZE, murmur3_32, pool)
 
-bool init_ht(HashTable **ht, u32 data_size, u16 max_key_size, hash_fn h);
+bool init_ht(HashTable **ht, u32 data_size, u16 max_key_size, hash_fn h,
+             struct __memory *pool);
 bool put_ht(HashTable **ht, char *key, void *data);
 void *lookup_ht(HashTable **ht, void *k, cmp_fn f);
 bool remove_ht(HashTable **ht, void *k, cmp_fn f);
 bool clear_ht(HashTable **ht);
-char **get_ht_keys(HashTable **ht);
+// Returns a NULL-terminated copy of every key, allocated from the table's pool;
+// *n_keys (optional) receives the count. Release it with free_ht_keys.
+char **get_ht_keys(HashTable **ht, u32 *n_keys);
+void free_ht_keys(HashTable **ht, char **keys);
 // TODO implement these
 bool print_ht(HashTable **ht, print_callback_fn f);
 

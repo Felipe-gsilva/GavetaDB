@@ -26,7 +26,7 @@ static BTree *alloc_tree_buf(u32 order) {
   }
 
   b->cache.gq = NULL;
-  init_gq(&b->cache.gq, sizeof(btree_node));
+  init_gq(&b->cache.gq, sizeof(btree_node), USE_GLOBAL_MEMORY_POOL);
   b->cache.cache_capacity = BTREE_CACHE_DEFAULT_CAPACITY;
   b->cache.cache_size = 0;
 
@@ -39,7 +39,7 @@ static BTree *alloc_tree_buf(u32 order) {
   }
 
   b->io.index->free_rrn = NULL;
-  init_ll(&b->io.index->free_rrn, sizeof(u16));
+  init_ll(&b->io.index->free_rrn, sizeof(u16), USE_GLOBAL_MEMORY_POOL);
   if (!b->io.index->free_rrn) {
     clear_gq(&b->cache.gq);
     g_dealloc(b->io.index);
@@ -971,7 +971,7 @@ bool load_list(GenericLinkedList *i, char *s) {
 
   if (is_ll_empty(&i)) {
     g_warn(BTREE_ERROR, "Error: RRN list is empty. Initializing new list ");
-    init_ll(&i, sizeof(u32));
+    init_ll(&i, sizeof(u32), USE_GLOBAL_MEMORY_POOL);
     return true;
   }
 
@@ -1004,7 +1004,7 @@ io_buf *alloc_io_buf(void) {
     g_error(BTREE_ERROR, "Could not allocate IO_BUFFER");
     return NULL;
   }
-  init_ll(&io->free_rrn, sizeof(u16));
+  init_ll(&io->free_rrn, sizeof(u16), USE_GLOBAL_MEMORY_POOL);
 
   g_info("Allocated IO_BUFFER");
   return io;

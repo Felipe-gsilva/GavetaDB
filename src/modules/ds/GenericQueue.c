@@ -7,14 +7,20 @@ bool is_gq_empty(GenericQueue **gq) {
   return true;
 }
 
-GenericQueue *create_generic_queue_entry(void *data, u32 data_size) {
-  GenericQueue *gq = g_alloc(sizeof(GenericQueue));
+GenericQueue *create_generic_queue_entry(void *data, u32 data_size, memory *pool) {
+  GenericQueue *gq = allocate(pool, sizeof(GenericQueue));
+  if (!gq) return NULL;
 
+  gq->pool = pool;
   gq->data_size = data_size;
   gq->next = NULL;
   gq->tail = NULL;
   if (data != NULL) {
-    gq->data = g_alloc(data_size);
+    gq->data = allocate(pool, data_size);
+    if (!gq->data) {
+      deallocate(pool, gq);
+      return NULL;
+    }
     memcpy(gq->data, data, data_size);
     return gq;
   }
@@ -23,9 +29,13 @@ GenericQueue *create_generic_queue_entry(void *data, u32 data_size) {
   return gq;
 }
 
-bool init_gq(GenericQueue **gq, u32 data_size) {
+bool init_gq(GenericQueue **gq, u32 data_size, memory *pool) {
   assert(data_size > 0);
-  (*gq) = create_generic_queue_entry(NULL, data_size);
+  (*gq) = create_generic_queue_entry(NULL, data_size, pool);
+  if (!*gq) {
+    g_error(QUEUE_ERROR, "Could not allocate queue sentinel");
+    return false;
+  }
   (*gq)->tail = *gq;
   return true;
 }
@@ -36,8 +46,9 @@ bool push_gq(GenericQueue **gq, void *data) {
     return false;
   }
 
-  GenericQueue *new_node = create_generic_queue_entry(data, (*gq)->data_size);
-  if (!new_node || !new_node->data) {
+  GenericQueue *new_node =
+      create_generic_queue_entry(data, (*gq)->data_size, (*gq)->pool);
+  if (!new_node) {
     g_error(QUEUE_ERROR, "Could not create new generic queue node");
     return false;
   }
@@ -57,17 +68,14 @@ bool pop_gq(GenericQueue **gq, void *save_to) {
   GenericQueue *node_to_remove = sentinel->next;
 
   if (save_to) {
-    if (save_to == NULL) {
-      save_to = g_alloc(sentinel->data_size);
-    }
     memcpy(save_to, node_to_remove->data, node_to_remove->data_size);
   }
 
   sentinel->next = node_to_remove->next;
   if (sentinel->next == NULL) sentinel->tail = sentinel;
 
-  if (node_to_remove->data) g_dealloc(node_to_remove->data);
-  g_dealloc(node_to_remove);
+  if (node_to_remove->data) deallocate(sentinel->pool, node_to_remove->data);
+  deallocate(sentinel->pool, node_to_remove);
 
   return true;
 }
@@ -109,7 +117,8 @@ bool clear_gq(GenericQueue **gq) {
   GenericQueue *helper = (*gq);
   while (!is_gq_empty(gq)) pop_gq(gq, NULL);
 
-  g_dealloc(helper);
+  deallocate(helper->pool, helper);
+  *gq = NULL;
   return true;
 }
 
@@ -180,10 +189,10 @@ bool read_gq_from_disk(GenericQueue **gq, char* path, read_fallback_fn fn) {
   }
 
   while (!feof(fp)) {
-    void *data = g_alloc((*gq)->data_size);
+    void *data = allocate((*gq)->pool, (*gq)->data_size);
     fn(fp, data);
     push_gq(gq, data);
-    g_dealloc(data);
+    deallocate((*gq)->pool, data);
   }
 
   fclose(fp);

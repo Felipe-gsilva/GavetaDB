@@ -1,4 +1,5 @@
 #include "test_hash_table.h"
+#include "../src/modules/memory/mem.h"
 #include "../src/modules/ds/BTree.h"
 
 bool cmp_str_keys(void *a, void *b) {
@@ -19,7 +20,7 @@ static bool test_homogeneous_ds() {
   init_mem(MB * 2);
 
   Map *ht = NULL; 
-  if (!init_hash_table(&ht, sizeof(int))) {
+  if (!init_hash_table(&ht, sizeof(int), USE_GLOBAL_MEMORY_POOL)) {
       printf("Failed to init HT\n");
       return false;
   }
@@ -31,14 +32,24 @@ static bool test_homogeneous_ds() {
   put_ht(&ht, key1, &val1);
   put_ht(&ht, key2, &val2);
 
-  char **keys = get_ht_keys(&ht);
+  // re-putting an existing key updates it instead of adding a duplicate
+  int val1_old = 1;
+  put_ht(&ht, key1, &val1_old);
+  put_ht(&ht, key1, &val1);
+
+  // keys come back in bucket order, not insertion order
+  u32 n_keys = 0;
+  char **keys = get_ht_keys(&ht, &n_keys);
   assert(keys);
-  for (int i = 0; i < darray_size(ht->bucket_heads); i++) {
-    if (i == 0)
-      assert(strcmp(keys[i], key1));
-    if (i == 1)
-      assert(strcmp(keys[i], key2));
+  assert(n_keys == 2);
+  assert(keys[n_keys] == NULL);
+  bool saw_key1 = false, saw_key2 = false;
+  for (u32 i = 0; i < n_keys; i++) {
+    if (strcmp(keys[i], key1) == 0) saw_key1 = true;
+    if (strcmp(keys[i], key2) == 0) saw_key2 = true;
   }
+  assert(saw_key1 && saw_key2);
+  free_ht_keys(&ht, keys);
 
   int *result = lookup_ht(&ht, key1, cmp_str_keys);
   
@@ -79,7 +90,7 @@ bool test_heterogeneous_ds() {
   init_mem(MB * 2);
 
   Map *ht = NULL; 
-  if (!init_hash_table(&ht, sizeof(btree_node))) {
+  if (!init_hash_table(&ht, sizeof(btree_node), USE_GLOBAL_MEMORY_POOL)) {
       printf("Failed to init HT\n");
       return false;
   }

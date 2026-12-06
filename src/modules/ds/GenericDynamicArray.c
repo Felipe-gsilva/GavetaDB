@@ -7,30 +7,36 @@
 static inline int _darray_resize(DynamicArray *array) {
   assert(array != NULL);
   size_t new_capacity = (array->capacity == 0) ? 8 : array->capacity * 2;
-  void *new_data = realloc(array->data, new_capacity * array->element_size);
+  // grow by hand: pool memory can't go through libc realloc, and the pool's
+  // reallocate is not available on SYSTEM_MEMORY_POOL
+  void *new_data = allocate(array->pool, new_capacity * array->element_size);
   if (new_data == NULL) {
     return -1;
   }
 
+  memcpy(new_data, array->data, array->size * array->element_size);
+  deallocate(array->pool, array->data);
   array->data = new_data;
   array->capacity = new_capacity;
   return 0;
 }
 
-DynamicArray *darray_create(u32 element_size, u32 initial_capacity) {
+DynamicArray *darray_create(u32 element_size, u32 initial_capacity,
+                            memory *pool) {
   if (element_size == 0) {
     return NULL;
   }
-  DynamicArray *array = (DynamicArray *)g_alloc(sizeof(DynamicArray));
+  DynamicArray *array = (DynamicArray *)allocate(pool, sizeof(DynamicArray));
   if (array == NULL) {
     return NULL;
   }
+  array->pool = pool;
   array->size = 0;
   array->element_size = element_size;
   array->capacity = (initial_capacity > 0) ? initial_capacity : 8;
-  array->data = g_alloc(array->capacity * array->element_size);
+  array->data = allocate(pool, array->capacity * array->element_size);
   if (array->data == NULL) {
-    g_dealloc(array);
+    deallocate(pool, array);
     return NULL;
   }
 
@@ -39,8 +45,9 @@ DynamicArray *darray_create(u32 element_size, u32 initial_capacity) {
 
 void darray_destroy(DynamicArray *array) {
   if (array != NULL) {
-    g_dealloc(array->data);
-    g_dealloc(array);
+    memory *pool = array->pool;
+    deallocate(pool, array->data);
+    deallocate(pool, array);
   }
 }
 

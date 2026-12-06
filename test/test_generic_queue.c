@@ -1,10 +1,11 @@
 #include "test_generic_queue.h"
+#include "../src/modules/memory/mem.h"
 
 bool test_generic_queue(void) {
   init_mem(4 * MB);
   // homogeneous data type
   GenericQueue *gq = NULL;
-  init_gq(&gq, sizeof(int)); 
+  init_gq(&gq, sizeof(int), USE_GLOBAL_MEMORY_POOL); 
   int val1 = 6;
   int val2 = 8;
   print_gq(&gq, int);
@@ -19,7 +20,7 @@ bool test_generic_queue(void) {
 
   // heterogeneous data type
   GenericQueue *gq2 = NULL;
-  init_gq(&gq2, sizeof(btree_node)); 
+  init_gq(&gq2, sizeof(btree_node), USE_GLOBAL_MEMORY_POOL); 
   btree_node g = {.child_num = 0, .children= NULL, .keys = NULL, .leaf = 0, .next_leaf = 0, .rrn = 0};
   push_gq(&gq2, &g);
   print_gq(&gq2, btree_node);

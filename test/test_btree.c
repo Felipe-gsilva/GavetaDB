@@ -1,4 +1,5 @@
 #include "test_btree.h"
+#include "../src/modules/memory/mem.h"
 
 bool test_btree_insert_and_search() {
     init_mem(MB * 16);

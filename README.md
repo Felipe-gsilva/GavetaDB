@@ -44,7 +44,7 @@ I'm thinking of a Redis basics and internals first, followed by a B-Link impl an
       - [ ] PageTable
       - [ ] Slab Alocator 
     - [ ] ArenaAlocator
-    - [ ] Dont know anymore
+
 
 
 - [ ] Compact DS from redis for somewhat learning - https://deepwiki.com/redis/redis/3.4-compact-data-structures 

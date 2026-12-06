@@ -3,11 +3,8 @@
 
 memory *global_mem_pool;
 
-void init_memory(memory *mem_pool, u32 mem_size) {
-  memory **target_mem_pool = &global_mem_pool;
-  if (mem_pool) {
-    target_mem_pool = &mem_pool;
-  }
+void init_memory(memory **mem_pool, u64 mem_size) {
+  memory **target_mem_pool = mem_pool ? mem_pool : &global_mem_pool;
 
   if (mem_size <= 16 * KB) {
     g_error(MEM_ERROR,
@@ -25,49 +22,59 @@ void init_memory(memory *mem_pool, u32 mem_size) {
   }
 
   mem->pt.len = mem_size / PAGE_SIZE;
-  mem->pt.pages = malloc(sizeof(page) * mem->pt.len);
-  mem->pt.free_stack = malloc(sizeof(u32) * mem->pt.len);
-  mem->pt.free_stack_top = 0;
   mem->pt.free_page_num = mem->pt.len;
+  mem->pt.pages = malloc(sizeof(page) * mem->pt.len);
   mem->pool = memory_pool;
   mem->size = mem_size;
-  *target_mem_pool = mem;
-
-  for (u32 i = 0; i < mem->pt.len; i++) {
-    mem->pt.pages[i].id = i;
-    mem->pt.pages[i].p = memory_pool + (i * PAGE_SIZE);
-    mem->pt.pages[i].free = true;
-    mem->pt.pages[i].used = false;
-    push_free_stack(*target_mem_pool, i);
-  }
 
   if (!mem->pt.pages) {
     g_crit_error(MEM_ERROR, "Could not allocate pages!");
   }
 
-  if (sem_init(&(*target_mem_pool)->memory_s, 0, 1) != 0) {
+  if (!init_st(&mem->pt.free_stack_gs, sizeof(u64), SYSTEM_MEMORY_POOL)) {
+    g_crit_error(MEM_ERROR, "Could not allocate free page stack!");
+  }
+
+  for (u64 i = 0; i < mem->pt.len; i++) {
+    mem->pt.pages[i].id = i;
+    mem->pt.pages[i].p = (char *)memory_pool + (i * PAGE_SIZE);
+    mem->pt.pages[i].free = true;
+    mem->pt.pages[i].used = false;
+    push_st(&mem->pt.free_stack_gs, &i);
+  }
+
+  if (sem_init(&mem->memory_s, 0, 1) != 0) {
     g_crit_error(SEMAPHORE_INIT_ERROR, "Memory semaphore failed to initialize")
   }
 
-  (*target_mem_pool)->initialized = true;
+  mem->initialized = true;
+  *target_mem_pool = mem;
   g_info("%dB allocated for the app pool", (int)mem_size);
 }
 
 void clear_memory(memory *mem_pool) {
-  memory **target_mem_pool = &global_mem_pool;
-  if (mem_pool) target_mem_pool = &mem_pool;
+  memory *target = mem_pool ? mem_pool : global_mem_pool;
+  if (!target || target == SYSTEM_MEMORY_POOL) {
+    g_warn(MEM_STATUS, "Trying to clear a non initialized memory pool");
+    return;
+  }
 
-  int mem_size = (*target_mem_pool)->size;
+  int mem_size = target->size;
 
-  free((*target_mem_pool)->pt.pages);
-  free((*target_mem_pool)->pt.free_stack);
-  free((*target_mem_pool)->pool);
-  free(*target_mem_pool);
+  free(target->pt.pages);
+  clear_st(&target->pt.free_stack_gs);
+  sem_destroy(&target->memory_s);
+  free(target->pool);
+  free(target);
+
+  if (target == global_mem_pool) global_mem_pool = NULL;
 
   g_info("%dB deallocated", mem_size);
 }
 
-void *g_allocate(memory *mem_pool, u32 bytes) {
+void *allocate(memory *mem_pool, u64 bytes) {
+  if (mem_pool == SYSTEM_MEMORY_POOL) return bytes ? malloc(bytes) : NULL;
+
   memory **target_mem_pool = &global_mem_pool;
   if (mem_pool) target_mem_pool = &mem_pool;
 
@@ -80,7 +87,7 @@ void *g_allocate(memory *mem_pool, u32 bytes) {
   if (bytes == 0)
     return NULL;
 
-  u32 num_pages = (bytes + sizeof(alloc_header) + PAGE_SIZE - 1) / PAGE_SIZE;
+  u64 num_pages = (bytes + sizeof(alloc_header) + PAGE_SIZE - 1) / PAGE_SIZE;
 
   if (bytes >= (*target_mem_pool)->size) {
     g_error(MEM_ALLOC_FAIL,
@@ -103,18 +110,19 @@ void *g_allocate(memory *mem_pool, u32 bytes) {
       (*target_mem_pool)->pt.pages[not_used_page].free = true;
       (*target_mem_pool)->pt.free_page_num++;
       sem_post(&(*target_mem_pool)->memory_s);
-      push_free_stack(*target_mem_pool, not_used_page);
+      u64 page_id = (u64)not_used_page;
+      push_st(&(*target_mem_pool)->pt.free_stack_gs, &page_id);
     }
   }
 
   sem_wait(&(*target_mem_pool)->memory_s);
   void *ptr = NULL;
-  for (u32 i = 0; i < (*target_mem_pool)->pt.len; i++) {
+  for (u64 i = 0; i < (*target_mem_pool)->pt.len; i++) {
     bool contiguos_region = true;
     if (i + num_pages > (*target_mem_pool)->pt.len) {
       break;
     }
-    for (u32 j = i; j < i + num_pages; j++) {
+    for (u64 j = i; j < i + num_pages; j++) {
       if (!(*target_mem_pool)->pt.pages[j].free) {
         contiguos_region = false;
         break;
@@ -125,7 +133,7 @@ void *g_allocate(memory *mem_pool, u32 bytes) {
       continue;
     ptr = (void*)((char*)(*target_mem_pool)->pool + (i * PAGE_SIZE));
     (*target_mem_pool)->pt.free_page_num -= num_pages;
-    for (u32 j = i; j < i + num_pages; j++)
+    for (u64 j = i; j < i + num_pages; j++)
     {
       (*target_mem_pool)->pt.pages[j].free = false;
       (*target_mem_pool)->pt.pages[j].used = true;
@@ -148,7 +156,14 @@ void *g_allocate(memory *mem_pool, u32 bytes) {
   return (void *)(char *)ptr + sizeof(alloc_header);
 }
 
-void *g_reallocate(memory *mem_pool, void *curr_region, u32 bytes) {
+void *reallocate(memory *mem_pool, void *curr_region, u64 bytes) {
+  if (mem_pool == SYSTEM_MEMORY_POOL) {
+    // pool reallocate grows by `bytes`; system allocations carry no header to
+    // read the current size from, so that semantic can't be honored here
+    g_error(MEM_REALLOC_FAIL, "reallocate is not supported on the system pool");
+    return NULL;
+  }
+
   memory **target_mem_pool = &global_mem_pool;
   if (mem_pool) target_mem_pool = &mem_pool;
 
@@ -164,10 +179,10 @@ void *g_reallocate(memory *mem_pool, void *curr_region, u32 bytes) {
     return NULL;
   }
 
-  u32 old_size = h_ptr->page_num * PAGE_SIZE - sizeof(alloc_header);
-  u32 total_size = old_size + bytes;
+  u64 old_size = h_ptr->page_num * PAGE_SIZE - sizeof(alloc_header);
+  u64 total_size = old_size + bytes;
 
-  void *buffer = g_allocate((*target_mem_pool), total_size);
+  void *buffer = allocate((*target_mem_pool), total_size);
   if (!buffer) {
     g_error(MEM_REALLOC_FAIL, "failed to realloc %d + %d bytes", old_size,
             bytes);
@@ -175,23 +190,19 @@ void *g_reallocate(memory *mem_pool, void *curr_region, u32 bytes) {
   }
 
   memcpy(buffer, curr_region, old_size);
-  g_deallocate((*target_mem_pool), curr_region);
+  deallocate((*target_mem_pool), curr_region);
 
   g_debug(MEM_STATUS, "region %p reallocated %d to %d bytes", buffer, old_size, bytes);
 
   return buffer;
 }
 
-// this function pushes a free page index onto the free stack
-void push_free_stack(memory *mem_pool, u32 i) {
-  if (!mem_pool) return;
-
-  if (mem_pool->pt.free_stack_top < mem_pool->pt.len) {
-    mem_pool->pt.free_stack[mem_pool->pt.free_stack_top++] = i;
+void deallocate(memory *mem_pool, void *mem) {
+  if (mem_pool == SYSTEM_MEMORY_POOL) {
+    free(mem);
+    return;
   }
-}
 
-void g_deallocate(memory *mem_pool, void *mem) {
   memory **target_mem_pool = &global_mem_pool;
   if (mem_pool) target_mem_pool = &mem_pool;
 
@@ -205,9 +216,9 @@ void g_deallocate(memory *mem_pool, void *mem) {
 
   alloc_header *h_ptr = get_header(mem);
 
-  for (u32 i = h_ptr->id; i < h_ptr->id + h_ptr->page_num; i++) {
+  for (u64 i = h_ptr->id; i < h_ptr->id + h_ptr->page_num; i++) {
     (*target_mem_pool)->pt.pages[i].free = true;
-    push_free_stack(mem_pool, i);
+    push_st(&(*target_mem_pool)->pt.free_stack_gs, &i);
   }
 
   (*target_mem_pool)->pt.free_page_num += h_ptr->page_num;
@@ -226,7 +237,7 @@ float retrieve_used_mem_percentage(memory *mem_pool) {
   return 100.0f - retrieve_free_mem_percentage(mem_pool);
 }
 void print_page_table_status(memory *mem_pool) {
-  for (u32 i = 0; i < mem_pool->pt.len; i++) {
+  for (u64 i = 0; i < mem_pool->pt.len; i++) {
     if (mem_pool->pt.pages[i].p)
       g_info("%d %d", i, mem_pool->pt.pages[i].id);
   }
@@ -240,7 +251,7 @@ bool is_mem_free(memory *mem_pool, void *ptr) {
 
   alloc_header *h_ptr = get_header(ptr);
   bool is_free = true;
-  for (u32 i = 0; i < h_ptr->page_num; i++) {
+  for (u64 i = 0; i < h_ptr->page_num; i++) {
     page *p = (page *)(char *)mem_pool->pool + (i * PAGE_SIZE);
     if (!p->free) {
       is_free = false;

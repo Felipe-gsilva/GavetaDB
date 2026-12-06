@@ -5,14 +5,19 @@
 
 #include "../../defines.h"
 
+// forward declaration to avoid a mem.h <-> ds include cycle
+struct __memory;
+
 typedef struct DynamicArray {
+  struct __memory *pool; // pool the struct and its buffer are allocated from
   void *data;
   u32 size;
   u32 capacity;
   u32 element_size;
 } DynamicArray;
 
-DynamicArray *darray_create(u32 element_size, u32 initial_capacity);
+DynamicArray *darray_create(u32 element_size, u32 initial_capacity,
+                            struct __memory *pool);
 void darray_destroy(DynamicArray *array);
 int darray_push(DynamicArray *array, const void *element);
 int darray_pop(DynamicArray *array, void *out_element);
