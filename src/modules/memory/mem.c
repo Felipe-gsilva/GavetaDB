@@ -1,7 +1,7 @@
 #include "mem.h"
 #include "../log/log.h"
 
-memory *global_mem_pool;
+static memory *global_mem_pool;
 
 void init_memory(memory **mem_pool, u64 mem_size) {
   memory **target_mem_pool = mem_pool ? mem_pool : &global_mem_pool;

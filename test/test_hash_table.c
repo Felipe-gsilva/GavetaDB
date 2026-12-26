@@ -15,7 +15,7 @@ bool cmp_btree_node(void *a, void *b) {
   return b1->rrn == b2->rrn;
 }
 
-static bool test_homogeneous_ds() {
+static bool test_homogeneous_ds(void) {
   printf("--- Starting Hash Table Test ---\n");
   init_mem(MB * 2);
 
@@ -85,7 +85,7 @@ static bool test_homogeneous_ds() {
   return true;
 }
 
-bool test_heterogeneous_ds() {
+bool test_heterogeneous_ds(void) {
   printf("--- Starting Hash Table Test ---\n");
   init_mem(MB * 2);
 
@@ -121,6 +121,6 @@ bool test_heterogeneous_ds() {
   return true;
 }
 
-bool test_hash_tables() {
+bool test_hash_tables(void) {
   return (test_homogeneous_ds() && test_heterogeneous_ds());
 }

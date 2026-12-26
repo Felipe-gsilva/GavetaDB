@@ -4,5 +4,5 @@
 #include "../src/modules/log/log.h"
 #include <assert.h>
 
-bool test_mem();
+bool test_mem(void);
 #endif

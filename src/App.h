@@ -12,11 +12,11 @@ typedef struct __App  {
   DynamicArray *btrees;
 } App;
 
-void cli();
+void cli(void);
 
 void init_app(void);
 
-void clear_app();
+void clear_app(void);
 
 int main(int argc, char **argv);
 

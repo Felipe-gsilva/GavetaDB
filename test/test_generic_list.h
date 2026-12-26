@@ -6,5 +6,5 @@
 #include <assert.h>
 #include <stdio.h>
 
-bool test_generic_linkedlist();
+bool test_generic_linkedlist(void);
 #endif

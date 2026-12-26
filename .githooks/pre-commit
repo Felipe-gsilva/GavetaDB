@@ -1,9 +1,3 @@
 #!/usr/bin/env bash
 set -e
-
-# Configure and build in a dedicated build directory
-cmake -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --parallel
-
-# Run all CTest targets (fails commit if any assert() triggers)
-ctest --test-dir build --output-on-failure
+make test

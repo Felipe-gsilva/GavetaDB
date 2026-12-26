@@ -62,7 +62,7 @@ typedef enum {
 #define g_info(...) g_log(INFO, DEFAULT_STATUS, ##__VA_ARGS__, NULL)
 #define g_debug(s, ...) g_log(DEBUG, s, ##__VA_ARGS__, NULL)
 
-log_level get_min_log_level();
+log_level get_min_log_level(void);
 
 // do not use this directly unless you are sure you need to
 void g_log(log_level level, status_code status_code, const char *str, ...);

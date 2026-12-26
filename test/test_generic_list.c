@@ -1,7 +1,7 @@
 #include "test_generic_list.h"
 #include "../src/modules/memory/mem.h"
 
-bool test_generic_linkedlist() {
+bool test_generic_linkedlist(void) {
   init_mem(MB);
 
   GenericLinkedList *ll = NULL;

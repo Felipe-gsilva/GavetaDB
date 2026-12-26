@@ -20,7 +20,7 @@ void init_app(void) {
   min_log_level = INFO;
 }
 
-void clear_app() {
+void clear_app(void) {
   for (u32 i = 0; i < app.btrees->size; i++) {
     BTree *btree = darray_get_pointer(app.btrees, i);
     clear_btree(btree);
@@ -29,7 +29,7 @@ void clear_app() {
   clear_mem();
 }
 
-void cli() {
+void cli(void) {
   char command[STRING_BUFFER_SIZE];
   while (true) {
     printf("gaveta-db> ");

@@ -6,6 +6,6 @@
 #include "../src/modules/ds/GenericQueue.h"
 #include "../src/modules/memory/mem.h"
 
-bool test_generic_queue();
+bool test_generic_queue(void);
 
 #endif

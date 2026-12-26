@@ -7,7 +7,7 @@ bool is_gq_empty(GenericQueue **gq) {
   return true;
 }
 
-GenericQueue *create_generic_queue_entry(void *data, u32 data_size, memory *pool) {
+static GenericQueue *create_generic_queue_entry(void *data, u32 data_size, memory *pool) {
   GenericQueue *gq = allocate(pool, sizeof(GenericQueue));
   if (!gq) return NULL;
 

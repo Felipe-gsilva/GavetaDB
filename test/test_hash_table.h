@@ -4,6 +4,6 @@
 #include "../src/defines.h"
 #include "../src/modules/ds/HashTable.h"
 
-bool test_hash_tables();
+bool test_hash_tables(void);
 
 #endif

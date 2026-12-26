@@ -3,7 +3,7 @@
 #include "../log/log.h"
 #include "../config/config.h"
 
-static BTree *alloc_tree_buf(u32 order) {
+static BTree *alloc_tree_buf(void) {
   BTree *b = g_alloc(sizeof(BTree));
   if (!b) {
     g_error(BTREE_ERROR, "Could not allocate b_tree_buf_BUFFER");
@@ -88,7 +88,7 @@ BTree *create_btree_from_file(const char *config_file, const char* data_file) {
     return NULL;
   }
 
-  BTree *b = alloc_tree_buf(cfg.order);
+  BTree *b = alloc_tree_buf();
 
   if (!b) {
     g_error(BTREE_ERROR, "Could not create B-Tree");
@@ -245,7 +245,7 @@ btree_node *load_btree_node(BTree *b, u16 rrn) {
   return bn;
 }
 
-void b_update(BTree *b, GenericLinkedList *free_rrn,
+static void b_update(BTree *b, GenericLinkedList *free_rrn,
               const char *placa) {
  // TODO
 
@@ -429,7 +429,7 @@ static btree_status insert_in_btree_node(btree_node *p, btree_key k, btree_node 
   return BTREE_INSERTED_IN_BTREE_NODE;
 }
 
-btree_status write_index_record(BTree *b, btree_node *p) {
+static btree_status write_index_record(BTree *b, btree_node *p) {
   if (!b || !b->io.index || !p)
     return BTREE_ERROR_IO;
 
@@ -939,7 +939,7 @@ bool clear_btree_node(btree_node *btree_node) {
 
 
 
-void sort_list(u16 A[], int n) {
+static void sort_list(u16 A[], int n) {
   if (n < 1)
     return;
   int h = 1;
@@ -1152,7 +1152,7 @@ bool make_write_request(u32 rrn, void *data, u32 data_size) {
   return true;
 }
 
-bool commit() {
+bool commit(void) {
   return true;
 }
 

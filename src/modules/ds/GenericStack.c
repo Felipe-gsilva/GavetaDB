@@ -7,7 +7,7 @@ bool is_st_empty(GenericStack **st) {
   return true;
 }
 
-GenericStack *create_generic_stack_entry(void *data, u32 data_size, memory *pool) {
+static GenericStack *create_generic_stack_entry(void *data, u32 data_size, memory *pool) {
   GenericStack *st = allocate(pool, sizeof(GenericStack));
   if (!st) return NULL;
 

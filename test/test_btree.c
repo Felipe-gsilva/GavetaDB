@@ -1,7 +1,7 @@
 #include "test_btree.h"
 #include "../src/modules/memory/mem.h"
 
-bool test_btree_insert_and_search() {
+bool test_btree_insert_and_search(void) {
     init_mem(MB * 16);
     BTree* tree = create_btree("assets/configs/default_btree.json");
     if (!tree) return false; 
