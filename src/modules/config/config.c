@@ -28,19 +28,54 @@ static char* end_str(char *str) {
   return str;
 }
 
-bool read_schema(FILE *fp, btree_config *cfg, char *key, char *value) {
+// widths must stay below STRING_BUFFER_SIZE
+#define CONFIG_PAIR_FMT " %127[^:]: %127s"
+_Static_assert(STRING_BUFFER_SIZE >= 128, "CONFIG_PAIR_FMT widths overflow the buffers");
+
+// copies the text between the first pair of double quotes in src into dst
+static void unquote(const char *src, char *dst, size_t dst_size) {
+  const char *start = strchr(src, '"');
+  start = start ? start + 1 : src;
+  size_t len = strcspn(start, "\"");
+  if (len >= dst_size)
+    len = dst_size - 1;
+  memcpy(dst, start, len);
+  dst[len] = '\0';
+}
+
+// Reads the columns of a "schema": { ... } block. key/value are the caller's
+// buffers. When the block is followed by another pair, that pair has already
+// been consumed from fp: it is left in key/value and *pending is set so the
+// caller can process it instead of reading again.
+static bool read_schema(FILE *fp, btree_config *cfg, char *key, char *value, bool *pending) {
+  *pending = false;
   init_hash_table(&cfg->schema, sizeof(ColumnMetadata), USE_GLOBAL_MEMORY_POOL);
-  while(!feof(fp) || strstr(key, "}")) {
-    // read a line
-    int f = fscanf(fp, " %[^:]: %s", key, value);
-    if (f == EOF || strstr(key, "}") || strstr(key, "{"))
+
+  // empty block: "schema": {}
+  if (strchr(value, '}'))
+    return true;
+
+  while (true) {
+    int f = fscanf(fp, CONFIG_PAIR_FMT, key, value);
+    if (f == EOF)
       break;
-    printf("Key: %s, Value: %s\n", key, value);
-    ColumnMetadata *cm = g_alloc(sizeof(ColumnMetadata));
+    if (strchr(key, '}')) {
+      // end of the block; a full match means the next pair came along with it
+      *pending = (f == 2);
+      break;
+    }
+    if (f != 2)
+      break;
+
+    char column[STRING_BUFFER_SIZE];
+    unquote(key, column, sizeof(column));
+    printf("Key: %s, Value: %s\n", column, value);
+    // put_ht copies the data, so the metadata can live on the stack
+    ColumnMetadata cm = {0};
     // if value not in acceptable SchemaTypes, do not put and throw error
     // TODO
-    if(!put_ht(&cfg->schema, key, cm)) {
-      g_error(HASH_TABLE_ERROR, "Could not insert %s into schema config", key);
+    if (!put_ht(&cfg->schema, column, &cm)) {
+      g_error(HASH_TABLE_ERROR, "Could not insert %s into schema config", column);
       return false;
     }
   }
@@ -59,14 +94,12 @@ bool read_btree_config(const char *file_name, btree_config *cfg) {
   }
 
   // load cfg
-  while(!feof(fp)) {
-    // read a line
-    int f = fscanf(fp, " %[^:]: %s", key, value);
-    if (f == EOF)
+  bool pending = false; // key/value already hold a pair read by read_schema
+  while (true) {
+    if (!pending && fscanf(fp, CONFIG_PAIR_FMT, key, value) != 2)
       break;
+    pending = false;
     printf("Key: %s, Value: %s\n", key, value);
-    if (strcmp(key, "{") == 0 || strcmp(key, "}") == 0)
-      continue;
 
     if (strstr(key, "order"))
       cfg->order = atoi(value);
@@ -80,11 +113,14 @@ bool read_btree_config(const char *file_name, btree_config *cfg) {
       sprintf(cfg->data_free_rrn_address, "%s", end_str(value + 1));
     else if (strstr(key, "schema_size"))
       cfg->schema_size = atoi(value);
-    else if (strstr(key, "schema"))
-        read_schema(fp, cfg, key, value);
-    else if (strstr(key, "btree_name")) 
+    else if (strstr(key, "schema")) {
+      if (!read_schema(fp, cfg, key, value, &pending)) {
+        fclose(fp);
+        return false;
+      }
+    } else if (strstr(key, "btree_name")) 
       sprintf(cfg->name, "%s", end_str(value + 1));
-  };
+  }
 
   if (fclose(fp) != 0) {
     g_error(FILE_CLOSE_ERROR, "Could not close %s", file_name);
