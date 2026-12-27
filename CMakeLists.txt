@@ -1,51 +1,65 @@
-cmake_minimum_required(VERSION 3.10)
-set(project_name gaveta)
-project(${project_name} VERSION 0.0.1)
+cmake_minimum_required(VERSION 3.21)
+project(gaveta VERSION 0.0.1 LANGUAGES C)
 
-include(CTest)
-
-# This is a bad workaround for now. But it works.
 set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
 
-if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Debug)
+# Default to Debug on single-config generators (Makefiles, Ninja).
+get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT is_multi_config AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
 
-if (WIN32)
-    message(STATUS "Target system is Windows")
-    set(CMAKE_C_FLAGS_DEBUG "-g3 -O0 -Wall -Wextra -Wpedantic")
-elseif (UNIX)
-    message(STATUS "Target system is Unix-like (including Linux)")
-    set(CMAKE_C_FLAGS_DEBUG "-g3 -O0 -Wall -Wextra -Wpedantic -fsanitize=address")
-else ()
-    message(STATUS "Target system is neither Windows nor Unix-like")
-endif ()
+option(GAVETA_SANITIZE "Build Debug configurations with AddressSanitizer" ON)
 
-file(GLOB SRC_FILES src/*.c)
-file(GLOB TEST_FILES test/*.c)
-file(GLOB_RECURSE MODULE_FILES
-    "${CMAKE_SOURCE_DIR}/src/modules/*.c"
-    "${CMAKE_SOURCE_DIR}/src/modules/*/*.c"
-    "${CMAKE_SOURCE_DIR}/src/modules/*/*/*.c"
-)
+# Warnings and sanitizers shared by every target.
+add_library(gaveta_options INTERFACE)
+if(MSVC)
+    target_compile_options(gaveta_options INTERFACE /W4)
+else()
+    target_compile_options(gaveta_options INTERFACE
+        -Wall -Wextra -Wpedantic
+        $<$<CONFIG:Debug>:-g3>
+    )
+    if(GAVETA_SANITIZE AND NOT WIN32)
+        target_compile_options(gaveta_options INTERFACE
+            $<$<CONFIG:Debug>:-fsanitize=address -fno-omit-frame-pointer>)
+        target_link_options(gaveta_options INTERFACE
+            $<$<CONFIG:Debug>:-fsanitize=address>)
+    endif()
+endif()
 
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
 
-include_directories(src)
+# CONFIGURE_DEPENDS re-globs on every build, so new files are picked up
+# without a manual reconfigure.
+file(GLOB SRC_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c")
+file(GLOB TEST_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test/*.c")
+file(GLOB_RECURSE MODULE_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*.c")
 
-# dynamic linking the modules
-add_library(${project_name}_lib STATIC ${MODULE_FILES})
+# Modules are built once as a static library shared by the app and the tests.
+add_library(gaveta_lib STATIC ${MODULE_FILES})
+target_include_directories(gaveta_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(gaveta_lib PUBLIC gaveta_options Threads::Threads)
 
-add_executable(${project_name} ${SRC_FILES})
-target_link_libraries(${project_name} PRIVATE ${project_name}_lib)
+add_executable(gaveta ${SRC_FILES})
+target_link_libraries(gaveta PRIVATE gaveta_lib)
 
-# testing
+# Testing
 enable_testing()
 
-add_test(NAME ${project_name}_test COMMAND ${project_name}_test)
-add_executable(${project_name}_test ${TEST_FILES})
-target_link_libraries(${project_name}_test PRIVATE ${project_name}_lib)
+add_executable(gaveta_test ${TEST_FILES})
+target_link_libraries(gaveta_test PRIVATE gaveta_lib)
+# The tests are written with assert(); keep them alive in Release builds,
+# where NDEBUG would otherwise turn every test into a no-op.
+target_compile_options(gaveta_test PRIVATE -UNDEBUG)
 
+# Run from the source root: the code uses paths relative to it (assets/...).
+add_test(NAME gaveta_test
+    COMMAND gaveta_test
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
-message(STATUS "C flags debug: ${CMAKE_C_FLAGS_DEBUG}")
-message(STATUS "Test files: ${TEST_FILES}")
