@@ -1,7 +1,18 @@
 #ifndef _DEFINES_H
 #define _DEFINES_H
 
-#include "semaphore.h"
+#ifdef _WIN32
+// include semaphore alternative for windows
+#include <windows.h>
+#define sem_t HANDLE
+#define sem_init(sem, pshared, value) (*(sem) = CreateSemaphore(NULL, value, 1, NULL))
+#define sem_wait(sem) WaitForSingleObject(*(sem), INFINITE)
+#define sem_post(sem) ReleaseSemaphore(*(sem), 1, NULL)
+#define sem_destroy(sem) CloseHandle(*(sem))
+#else
+#include <semaphore.h>
+#endif
+
 #include <assert.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -26,5 +37,6 @@ typedef int8_t i8;
 typedef int16_t i16;
 typedef int32_t i32;
 typedef int64_t i64;
+
 
 #endif
