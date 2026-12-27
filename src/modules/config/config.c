@@ -1,5 +1,6 @@
 #include "config.h"
 #include "../log/log.h"
+#include "../utils/utils.h"
 #include "../../App.h"
 #include "../schema/schema.h"
 
@@ -86,15 +87,12 @@ bool read_btree_config(const char *file_name, btree_config *cfg) {
     return false;
   }
 
-  char cmd[STRING_BUFFER_SIZE];
-  #ifdef WIN32
-    sprintf(cmd, "mkdir assets\\public\\%s", cfg->name);
-    system(cmd);
-  #else
-    sprintf(cmd, "mkdir -p assets/public/%s", cfg->name);
-    system(cmd);
-  #endif
-
+  char public_dir[BIG_STR_BUFF_SIZE + 32];
+  snprintf(public_dir, sizeof(public_dir), "assets/public/%s", cfg->name);
+  if (!make_dirs(public_dir)) {
+    g_error(DEFAULT_STATUS, "Could not create directory %s", public_dir);
+    return false;
+  }
 
   if (cfg->order <= 0 || cfg->order >= 100) cfg->order = 20;
   

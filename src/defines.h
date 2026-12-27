@@ -2,13 +2,31 @@
 #define _DEFINES_H
 
 #ifdef _WIN32
-// include semaphore alternative for windows
+// Minimal POSIX semaphore shim on top of Win32 semaphores.
+// Same contract as <semaphore.h>: every function returns 0 on success, -1 on failure.
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
+#define NOMINMAX
 #include <windows.h>
-#define sem_t HANDLE
-#define sem_init(sem, pshared, value) (*(sem) = CreateSemaphore(NULL, value, 1, NULL))
-#define sem_wait(sem) WaitForSingleObject(*(sem), INFINITE)
-#define sem_post(sem) ReleaseSemaphore(*(sem), 1, NULL)
-#define sem_destroy(sem) CloseHandle(*(sem))
+#include <limits.h>
+#undef ERROR // wingdi.h macro, clashes with log_level
+
+typedef HANDLE sem_t;
+
+static inline int sem_init(sem_t *sem, int pshared, unsigned int value) {
+  (void)pshared;
+  *sem = CreateSemaphoreA(NULL, (LONG)value, LONG_MAX, NULL);
+  return *sem ? 0 : -1;
+}
+static inline int sem_wait(sem_t *sem) {
+  return WaitForSingleObject(*sem, INFINITE) == WAIT_OBJECT_0 ? 0 : -1;
+}
+static inline int sem_post(sem_t *sem) {
+  return ReleaseSemaphore(*sem, 1, NULL) ? 0 : -1;
+}
+static inline int sem_destroy(sem_t *sem) {
+  return CloseHandle(*sem) ? 0 : -1;
+}
 #else
 #include <semaphore.h>
 #endif
@@ -37,6 +55,5 @@ typedef int8_t i8;
 typedef int16_t i16;
 typedef int32_t i32;
 typedef int64_t i64;
-
 
 #endif

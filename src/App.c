@@ -1,5 +1,7 @@
 #include "App.h"
 
+#define CONFIG_DIR "assets/configs"
+
 App app;
 extern log_level min_log_level;
 extern bool debug;
@@ -74,31 +76,28 @@ void cli(void) {
   }
 }
 
+static void load_btree_config(const char *config_file, void *ctx) {
+  (void)ctx;
+  char full_path[BIG_STR_BUFF_SIZE];
+  snprintf(full_path, sizeof(full_path), "%s/%s", CONFIG_DIR, config_file);
+  BTree *btree = create_btree(full_path);
+  if (btree) {
+    darray_push(app.btrees, btree);
+    g_info("BTree loaded from config: %s", config_file);
+  } else {
+    g_error(DEFAULT_STATUS, "Failed to create BTree from config: %s",
+            config_file);
+  }
+}
+
 int main(int argc, char **argv) {
+  (void)argc;
+  (void)argv;
   init_app();
-  char cmd[STRING_BUFFER_SIZE];
-  sprintf(cmd, "ls assets/configs | grep .conf > assets/configs/list.txt");
-  system(cmd);
-  FILE *fp = fopen("assets/configs/list.txt", "r");
-  if (!fp) {
-    g_error(FILE_OPEN_ERROR, "Could not open assets/configs/list.txt");
+  if (!list_dir(CONFIG_DIR, ".conf", load_btree_config, NULL)) {
+    g_error(FILE_OPEN_ERROR, "Could not open " CONFIG_DIR);
     return -1;
   }
-  char config_file[STRING_BUFFER_SIZE];
-  while (fgets(config_file, STRING_BUFFER_SIZE, fp)) {
-    config_file[strcspn(config_file, "\n")] = 0;
-    char full_path[STRING_BUFFER_SIZE];
-    sprintf(full_path, "assets/configs/%s", config_file);
-    BTree *btree = create_btree(full_path);
-    if (btree) {
-      darray_push(app.btrees, btree);
-      g_info("BTree loaded from config: %s", config_file);
-    } else {
-      g_error(DEFAULT_STATUS, "Failed to create BTree from config: %s",
-              config_file);
-    }
-  }
-  fclose(fp);
   cli();
   clear_app();
   return 0;
