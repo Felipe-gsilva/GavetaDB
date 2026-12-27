@@ -469,11 +469,21 @@ static btree_status split(BTree *b, btree_node *p, btree_node **r_child, btree_k
   if (!b || !p || !r_child || !promo_key || !incoming_key)
     return BTREE_ERROR_INVALID_BTREE_NODE;
 
-  btree_key temp_keys[b->config.order];
-  u16 temp_children[b->config.order + 1];
+  // heap-allocated: MSVC has no VLA support
+  u64 keys_bytes = sizeof(btree_key) * b->config.order;
+  u64 children_bytes = sizeof(u16) * (b->config.order + 1);
+  btree_key *temp_keys = g_alloc(keys_bytes);
+  u16 *temp_children = g_alloc(children_bytes);
+  if (!temp_keys || !temp_children) {
+    if (temp_keys)
+      g_dealloc(temp_keys);
+    if (temp_children)
+      g_dealloc(temp_children);
+    return BTREE_ERROR_MEMORY;
+  }
 
-  memset(temp_keys, 0, sizeof(temp_keys));
-  memset(temp_children, 0xFF, sizeof(temp_children));
+  memset(temp_keys, 0, keys_bytes);
+  memset(temp_children, 0xFF, children_bytes);
 
   for (int i = 0; i < p->keys_num; i++) {
     temp_keys[i] = p->keys[i];
@@ -500,12 +510,17 @@ static btree_status split(BTree *b, btree_node *p, btree_node **r_child, btree_k
   }
 
   btree_node *new_btree_node = alloc_btree_node(b->config.order);
-  if (!new_btree_node)
+  if (!new_btree_node) {
+    g_dealloc(temp_keys);
+    g_dealloc(temp_children);
     return BTREE_ERROR_MEMORY;
+  }
 
   new_btree_node->rrn = get_free_rrn(b->io.index->free_rrn);
   if (new_btree_node->rrn == (u16)-1) {
     g_dealloc(new_btree_node);
+    g_dealloc(temp_keys);
+    g_dealloc(temp_children);
     return BTREE_ERROR_IO;
   }
 
@@ -554,6 +569,9 @@ static btree_status split(BTree *b, btree_node *p, btree_node **r_child, btree_k
     p->child_num = p->keys_num + 1;
     new_btree_node->child_num = new_btree_node->keys_num + 1;
   }
+
+  g_dealloc(temp_keys);
+  g_dealloc(temp_children);
 
   btree_status status;
   if ((status = write_index_record(b, p)) != BTREE_SUCCESS) {

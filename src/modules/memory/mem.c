@@ -153,7 +153,7 @@ void *allocate(memory *mem_pool, u64 bytes) {
   }
 
   sem_post(&(*target_mem_pool)->memory_s);
-  return (void *)(char *)ptr + sizeof(alloc_header);
+  return (void *)((char *)ptr + sizeof(alloc_header));
 }
 
 void *reallocate(memory *mem_pool, void *curr_region, u64 bytes) {

@@ -32,7 +32,9 @@ bool read_schema(FILE *fp, btree_config *cfg, char *key, char *value) {
   init_hash_table(&cfg->schema, sizeof(ColumnMetadata), USE_GLOBAL_MEMORY_POOL);
   while(!feof(fp) || strstr(key, "}")) {
     // read a line
-    fscanf(fp, " %[^:]: %s", key, value);
+    int f = fscanf(fp, " %[^:]: %s", key, value);
+    if (f == EOF || strstr(key, "}") || strstr(key, "{"))
+      break;
     printf("Key: %s, Value: %s\n", key, value);
     ColumnMetadata *cm = g_alloc(sizeof(ColumnMetadata));
     // if value not in acceptable SchemaTypes, do not put and throw error
@@ -59,7 +61,9 @@ bool read_btree_config(const char *file_name, btree_config *cfg) {
   // load cfg
   while(!feof(fp)) {
     // read a line
-    fscanf(fp, " %[^:]: %s", key, value);
+    int f = fscanf(fp, " %[^:]: %s", key, value);
+    if (f == EOF)
+      break;
     printf("Key: %s, Value: %s\n", key, value);
     if (strcmp(key, "{") == 0 || strcmp(key, "}") == 0)
       continue;
